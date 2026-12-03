@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transfer Confirmation Demo</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;font-family:Arial,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center}
+.container{width:100%;min-height:100vh;background:linear-gradient(rgba(30,15,55,.15),rgba(30,15,55,.15)),url('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1200&h=2000&fit=crop') center/cover;display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;animation:glow 2s infinite}
+@keyframes glow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.15)}}
+.overlay{background:rgba(0,0,0,.55);padding:30px;border-radius:20px;text-align:center;width:min(90%,560px);backdrop-filter:blur(2px)}
+h1{color:#f7931a;font-size:28px;margin-bottom:16px}
+p{color:white;font-size:17px;line-height:1.65;margin-bottom:16px}
+.small{font-size:14px;color:#cbd5e1}
+.demo{font-size:12px;color:#fde68a;margin-top:12px}
+.btn{background:linear-gradient(135deg,#22c55e,#16a34a);color:white;border:0;padding:18px 40px;border-radius:60px;font-size:20px;font-weight:bold;cursor:pointer;box-shadow:0 0 30px rgba(34,197,94,.3)}
+.btn:active{transform:scale(.96)}.btn:disabled{opacity:.55;cursor:not-allowed}
+.status{color:#22c55e;margin-top:18px;font-size:14px;min-height:28px;line-height:1.5}
+.arrow{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font-size:60px;animation:bounce 1.5s infinite}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-18px)}}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:22px;z-index:5}
+.modal{width:min(100%,420px);background:#171827;color:white;border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:24px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.modal h2{font-size:21px;margin-bottom:12px;color:#fff}
+.modal p{font-size:15px;color:#d1d5db;margin-bottom:20px}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.actions button{border:0;border-radius:30px;padding:13px 18px;font-size:15px;font-weight:bold;cursor:pointer}
+.share{background:#22c55e;color:#fff}.cancel{background:#374151;color:#fff}
+</style>
+</head>
+<body>
+<div class="container">
+  <main class="overlay">
+    <h1>💱 Transfer Confirmation</h1>
+    <p>Transfer amount: <strong>$500 USDT</strong></p>
+    <p class="small">This is a demonstration screen. No funds are transferred by this page.</p>
+    <button class="btn" id="confirmBtn">✅ Confirm</button>
+    <div class="status" id="status" aria-live="polite"></div>
+    <p class="demo">DEMO PAGE</p>
+  </main>
+  <div class="arrow" aria-hidden="true">👇</div>
+</div>
+
+<div class="modal-backdrop" id="locationModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h2 id="modalTitle">Share your location?</h2>
+    <p>Would you like to share your current location with the demo administrator? Your browser will ask for location permission. Your location will only be sent if you choose “Share location” and approve the browser request.</p>
+    <div class="actions">
+      <button class="share" id="shareBtn">Share location</button>
+      <button class="cancel" id="cancelBtn">Not now</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const confirmBtn = document.getElementById('confirmBtn');
+const modal = document.getElementById('locationModal');
+const statusBox = document.getElementById('status');
+const shareBtn = document.getElementById('shareBtn');
+const cancelBtn = document.getElementById('cancelBtn');
+
+confirmBtn.addEventListener('click', () => {
+  modal.style.display = 'flex';
+});
+
+cancelBtn.addEventListener('click', () => {
+  modal.style.display = 'none';
+  statusBox.textContent = 'Location sharing was skipped. You can continue without sharing it.';
+});
+
+shareBtn.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    statusBox.textContent = 'Location is not supported by this browser.';
+    modal.style.display = 'none';
+    return;
+  }
+  shareBtn.disabled = true;
+  statusBox.textContent = 'Waiting for your browser location permission...';
+  navigator.geolocation.getCurrentPosition(async (position) => {
+    modal.style.display = 'none';
+    statusBox.textContent = 'Sending the location you approved...';
+    try {
+      const response = await fetch('/api/location', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          consent: true
+        })
+      });
+      if (!response.ok) throw new Error('Could not send location');
+      statusBox.textContent = 'Your location was shared successfully.';
+    } catch (error) {
+      statusBox.textContent = 'Could not send your location. Please try again later.';
+    } finally {
+      shareBtn.disabled = false;
+    }
+  }, (error) => {
+    modal.style.display = 'none';
+    shareBtn.disabled = false;
+    statusBox.textContent = error.code === 1
+      ? 'Location permission was denied. Nothing was shared.'
+      : 'Your location could not be determined. Nothing was shared.';
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
+});
+</script>
+</body>
+</html>
